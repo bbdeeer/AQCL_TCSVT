@@ -11,8 +11,8 @@ AQCL adapts the bit widths of weights and activations across layers to help low-
 The original environment uses Python 3.7 and PyTorch 1.5. Training requires an NVIDIA GPU. The following example uses CUDA 10.2.
 
 ```bash
-git clone https://github.com/bbdeeer/AQCL.git
-cd AQCL
+git clone https://github.com/bbdeeer/AQCL_TCSVT.git
+cd AQCL_TCSVT
 
 conda create -n aqcl python=3.7 -y
 conda activate aqcl
@@ -24,38 +24,21 @@ See the [PyTorch installation archive](https://pytorch.org/get-started/previous-
 
 ## Dataset preparation
 
-**CIFAR-100** is downloaded automatically by torchvision on the first run.
+torchvision downloads CIFAR-100 to `./datasets` on the first run. Set `--dataroot` to use a different directory.
 
-**[Tiny ImageNet](https://cs231n.stanford.edu/tiny-imagenet-200.zip)** uses the following directory structure. Organize the validation images by class using `val_annotations.txt` so that both splits contain the same 200 class folders.
+## Train: Split CIFAR-100 (10 tasks)
 
-```text
-datasets/tiny-imagenet-200/
-├── train/
-│   └── <class_id>/images/*.JPEG
-└── val/
-    └── <class_id>/*.JPEG
-```
-
-Set `--dataroot` to the directory containing `train/` and `val/`. The scripts use `/dataset/` by default.
-
-## Train: Split Tiny ImageNet (25 tasks)
+For 32×32 CIFAR-100 images, use an 8×8 final average pooling kernel in [`models/resnet.py`](models/resnet.py#L181).
 
 ```bash
-python -u main.py --gpuid 0 --dataset TinyImageNet \
-  --dataroot ./datasets/tiny-imagenet-200 \
-  --first_split_size 8 --other_split_size 8 \
-  --model_lr 5e-5 --batch_size 32 --schedule 30 60 80
+python -u main.py --gpuid 0 --dataset CIFAR100 --dataroot ./datasets \
+  --first_split_size 10 --other_split_size 10 \
+  --model_lr 1e-4 --batch_size 32 --schedule 30 60 80
 ```
 
-This setting trains a quantized ResNet-20 on 25 tasks with 8 classes per task and a separate classifier for each task. After each task, the model is evaluated on all tasks seen so far. The training summary reports average accuracy and backward transfer (BWT).
+This setting trains a quantized ResNet-20 on 10 tasks with 10 classes per task and a separate classifier for each task. After each task, the model is evaluated on all tasks seen so far. The training summary reports average accuracy and backward transfer (BWT).
 
-The following scripts provide the three experiment configurations. Set `GPUID` in the selected script before running it. Logs are saved under `outputs_svd/rehearsal/`.
-
-| Dataset | Tasks | Classes per task | Script |
-| --- | ---: | ---: | --- |
-| Split CIFAR-100 | 10 | 10 | [`scripts_svd/adamnscl.sh`](scripts_svd/adamnscl.sh) |
-| Split CIFAR-100 | 20 | 5 | [`scripts_svd/cifar-20.sh`](scripts_svd/cifar-20.sh) |
-| Split Tiny ImageNet | 25 | 8 | [`scripts_svd/tiny.sh`](scripts_svd/tiny.sh) |
+The corresponding shell script [`scripts_svd/adamnscl.sh`](scripts_svd/adamnscl.sh) saves the console output to `outputs_svd/rehearsal/outputs.log`.
 
 [`svd_agent/svd_agent.py`](svd_agent/svd_agent.py) handles task-wise training and bit-width selection. [`models/quantization.py`](models/quantization.py) implements weight and activation quantization.
 
@@ -73,7 +56,3 @@ The following scripts provide the three experiment configurations. Set `GPUID` i
   doi     = {10.1109/TCSVT.2026.3715272}
 }
 ```
-
-## Acknowledgments
-
-We thank the authors of [Adam-NSCL](https://github.com/ShipengWang/Adam-NSCL) for releasing their code.
